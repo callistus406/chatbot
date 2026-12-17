@@ -24,6 +24,13 @@ interface ChatThreadProps {
   onRetry: () => void;
 }
 
+/** The progress line for the reply being made: a label, "" for just the dot, or nothing. */
+function activityFor(status: ChatStatus, message: Message): string | undefined {
+  if (status === "searching") return "Searching the web…";
+  if (status === "generating") return "Creating an image…";
+  return status === "waiting" && !message.content ? "" : undefined;
+}
+
 export function ChatThread({ messages, status, error, isLoading, onSend, onRetry }: ChatThreadProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const pinnedRef = useRef(true);
@@ -87,7 +94,7 @@ export function ChatThread({ messages, status, error, isLoading, onSend, onRetry
           <MessageBubble
             key={i}
             message={message}
-            pending={i === lastIndex && status === "waiting" && message.role === "assistant" && !message.content}
+            activity={i === lastIndex && message.role === "assistant" ? activityFor(status, message) : undefined}
           />
         ))}
 

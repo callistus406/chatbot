@@ -7,8 +7,12 @@ import remarkGfm from "remark-gfm";
 import { MODELS } from "@/lib/models";
 import type { Message } from "@/types/chat";
 import { CodeBlock } from "./CodeBlock";
+import { GeneratedImages } from "./GeneratedImages";
+import { SourceList } from "./SourceList";
 
 const markdownComponents: Components = {
+  // Never load remote images: injected text could leak chat content through an image URL.
+  img: ({ alt }) => <span>{alt}</span>,
   pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
   table: ({ children }) => (
     <div className="my-4 overflow-x-auto">
@@ -28,11 +32,11 @@ function modelLabel(id: string): string {
 
 interface MessageBubbleProps {
   message: Message;
-  /** True while waiting for the first streamed token. */
-  pending?: boolean;
+  /** Set while the reply is in progress: a status label, or "" to show only the pulsing dot. */
+  activity?: string;
 }
 
-function MessageBubbleBase({ message, pending = false }: MessageBubbleProps) {
+function MessageBubbleBase({ message, activity }: MessageBubbleProps) {
   if (message.role === "user") {
     return (
       <div className="flex justify-end">
@@ -50,17 +54,25 @@ function MessageBubbleBase({ message, pending = false }: MessageBubbleProps) {
           {modelLabel(message.model)}
         </span>
       )}
-      {pending ? (
-        <span role="status" aria-label="Assistant is thinking" className="py-2">
-          <span className="block size-2.5 animate-pulse rounded-full bg-zinc-400 dark:bg-zinc-500" />
-        </span>
-      ) : (
+      {message.content && (
         <div className="markdown w-full min-w-0 break-words">
           <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeHighlight]} components={markdownComponents}>
             {message.content}
           </ReactMarkdown>
         </div>
       )}
+      {message.images && <GeneratedImages images={message.images} />}
+      {activity !== undefined && (
+        <span
+          role="status"
+          aria-label={activity ? undefined : "Assistant is thinking"}
+          className="flex items-center gap-2 py-2 text-sm text-zinc-500 dark:text-zinc-400"
+        >
+          <span className="block size-2.5 animate-pulse rounded-full bg-zinc-400 dark:bg-zinc-500" />
+          {activity}
+        </span>
+      )}
+      {message.citations && <SourceList citations={message.citations} />}
     </div>
   );
 }

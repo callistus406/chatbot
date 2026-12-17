@@ -1,6 +1,6 @@
 # AI Chatbot
 
-A streaming OpenAI chatbot built with Next.js (App Router), MongoDB and Tailwind CSS. It keeps multiple saved conversations, lets you switch models mid-chat, and renders markdown with syntax-highlighted code.
+A streaming OpenAI chatbot built with Next.js (App Router), MongoDB and Tailwind CSS. It keeps multiple saved conversations, lets you switch models mid-chat, can search the web with cited sources and generate images, and renders markdown with syntax-highlighted code.
 
 See [docs/prd.md](docs/prd.md) for requirements and [docs/implementation-guide.md](docs/implementation-guide.md) for design decisions.
 
@@ -53,11 +53,29 @@ npm start        # serve the production build
 npm run lint
 ```
 
+## Web search
+
+Turn on the globe button beside the message box. It is off by default and stays on until you switch it off or reload. The model decides whether a question needs a search, and searched replies show inline links plus a **Sources** list.
+
+- **Cost:** [each search call is billed](https://developers.openai.com/api/docs/pricing), and the retrieved content counts as input tokens. A reply makes at most 3 search calls.
+- **Privacy:** search queries are derived from your chat. Nothing is searched while the toggle is off.
+- **Accuracy:** searched replies can still be wrong. Check the sources.
+
+## Image generation
+
+Turn on the picture button beside the message box and describe what you want. It is off by default, and only one of search and image can be on.
+
+- **Cost:** each image is 1024×1024, medium quality, about 4.3¢ (measured 2026-12-17) plus chat tokens. One image per reply.
+- **Stop:** an image already being made is finished and saved, because it is likely billed either way. Reopen the chat to see it.
+- **Storage:** images are kept in MongoDB, in their own collection, and are deleted with their conversation.
+- Editing an earlier image is not supported.
+
 ## API
 
 | Endpoint | Purpose |
 |---|---|
-| `POST /api/chat` | Body `{ conversationId?, message, model }`. Streams the reply as plain text and returns the conversation id in the `X-Conversation-Id` header. The server loads prior history from MongoDB, so the client sends only the new message. |
+| `POST /api/chat` | Body `{ conversationId?, message, model, webSearch?, imageGeneration? }` (not both tools). Streams newline-delimited JSON events (`searching`, `generating_image`, `image`, `delta`, `citations`, `error`) and returns the conversation id in the `X-Conversation-Id` header. The server loads prior history from MongoDB, so the client sends only the new message. |
+| `GET /api/images/[id]` | A generated image. |
 | `GET /api/conversations` | Conversation summaries, newest first. |
 | `GET /api/conversations/[id]` | A conversation with all its messages. |
 | `PATCH /api/conversations/[id]` | Update `title` and/or `model`. |
@@ -70,10 +88,13 @@ Supported models are listed in [src/lib/models.ts](src/lib/models.ts). The serve
 - Stopping a reply keeps the text streamed so far.
 - If the model call fails, the user message is already saved. **Retry** resends it without duplicating it.
 - The theme follows your system setting until you toggle it.
+- Images in replies are not loaded, so injected web content can't leak chat text through an image URL.
+- OpenAI is asked not to retain responses (`store: false`). History lives in your MongoDB.
 
 ## Limitations
 
-- **No authentication.** Anyone who can reach the app can read and delete every conversation. Add auth before exposing it publicly.
+- **Model shutdown:** OpenAI [shuts down `gpt-4o` and `gpt-4o-mini`](https://developers.openai.com/api/docs/deprecations) on 2027-01-14. Replace them in [src/lib/models.ts](src/lib/models.ts) before then.
+- **No authentication.** Anyone who can reach the app can read and delete every conversation, and spend your OpenAI credit on chats, searches and images, and view any generated image whose id they have. Add auth before exposing it publicly.
 - The full conversation history is sent to the model on every turn, so very long chats will eventually hit the model's context limit.
 
 ## Troubleshooting

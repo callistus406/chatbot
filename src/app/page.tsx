@@ -8,7 +8,7 @@ import { Header } from "@/components/Header";
 import { Sidebar } from "@/components/Sidebar";
 import { useChat } from "@/hooks/useChat";
 import { DEFAULT_MODEL, isModelId, type ModelId } from "@/lib/models";
-import type { ConversationSummary } from "@/types/chat";
+import type { ChatTool, ConversationSummary } from "@/types/chat";
 
 async function fetchConversations(): Promise<ConversationSummary[]> {
   const res = await fetch("/api/conversations");
@@ -20,6 +20,7 @@ export default function Home() {
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [listLoading, setListLoading] = useState(true);
   const [model, setModel] = useState<ModelId>(DEFAULT_MODEL);
+  const [tool, setTool] = useState<ChatTool>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const listRequestRef = useRef(0);
@@ -35,7 +36,7 @@ export default function Home() {
   }, []);
 
   const chat = useChat({ onConversationCreated: refreshConversations, onSettled: refreshConversations });
-  const isStreaming = chat.status === "waiting" || chat.status === "streaming";
+  const isStreaming = chat.status !== "idle" && chat.status !== "error";
 
   useEffect(() => {
     let cancelled = false;
@@ -124,10 +125,13 @@ export default function Home() {
           status={chat.status}
           error={chat.error}
           isLoading={chat.isLoading}
-          onSend={(text) => chat.send(text, model)}
-          onRetry={() => chat.retry(model)}
+          onSend={(text) => chat.send(text, model, tool)}
+          onRetry={() => chat.retry(model, tool)}
         />
-        <ChatInput isStreaming={isStreaming} onSend={(text) => chat.send(text, model)} onStop={chat.stop} />
+        <ChatInput
+          tool={tool}
+          onToolChange={setTool}
+          isStreaming={isStreaming} onSend={(text) => chat.send(text, model, tool)} onStop={chat.stop} />
       </div>
     </div>
   );

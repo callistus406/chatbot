@@ -3,6 +3,7 @@ import { connectToDatabase } from "@/lib/mongodb";
 import { isObjectId, jsonError, readJsonObject } from "@/lib/api";
 import { isModelId } from "@/lib/models";
 import { Conversation } from "@/models/Conversation";
+import { GeneratedImage } from "@/models/GeneratedImage";
 
 const MAX_TITLE_LENGTH = 100;
 
@@ -63,6 +64,7 @@ export async function DELETE(_req: NextRequest, ctx: RouteContext<"/api/conversa
     await connectToDatabase();
     const deleted = await Conversation.findByIdAndDelete(id).select("_id").lean();
     if (!deleted) return jsonError("Conversation not found.", 404);
+    await GeneratedImage.deleteMany({ conversationId: id });
     return new Response(null, { status: 204 });
   } catch (err) {
     console.error("DELETE /api/conversations/[id] failed", err);

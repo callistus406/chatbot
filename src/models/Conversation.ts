@@ -1,10 +1,12 @@
 import { Schema, model, models, type Model } from "mongoose";
-import type { Role } from "@/types/chat";
+import type { Citation, MessageImage, Role } from "@/types/chat";
 
 export interface MessageDoc {
   role: Role;
   content: string;
   model?: string;
+  citations?: Citation[];
+  images?: MessageImage[];
   createdAt: Date;
 }
 
@@ -16,11 +18,33 @@ export interface ConversationDoc {
   updatedAt: Date;
 }
 
+const CitationSchema = new Schema<Citation>(
+  {
+    url: { type: String, required: true },
+    title: { type: String, default: "" },
+    startIndex: { type: Number, required: true },
+    endIndex: { type: Number, required: true },
+  },
+  { _id: false },
+);
+
+const MessageImageSchema = new Schema<MessageImage>(
+  {
+    id: { type: String, required: true },
+    prompt: { type: String, default: "" },
+  },
+  { _id: false, id: false },
+);
+
 const MessageSchema = new Schema<MessageDoc>(
   {
     role: { type: String, enum: ["user", "assistant"], required: true },
-    content: { type: String, required: true },
+    // Empty for a reply that is only an image.
+    content: { type: String, default: "" },
     model: { type: String },
+    // No default, so replies without sources don't carry an empty array.
+    citations: { type: [CitationSchema], default: undefined },
+    images: { type: [MessageImageSchema], default: undefined },
     createdAt: { type: Date, default: Date.now },
   },
   { _id: false },
